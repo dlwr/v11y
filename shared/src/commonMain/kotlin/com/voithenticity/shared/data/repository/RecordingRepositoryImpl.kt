@@ -1,68 +1,93 @@
 package com.voithenticity.shared.data.repository
 
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
 import com.voithenticity.shared.data.datasource.FileStorage
+import com.voithenticity.shared.db.AppDatabase
 import com.voithenticity.shared.domain.model.Recording
 import com.voithenticity.shared.domain.repository.RecordingRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.Instant
+import com.voithenticity.shared.db.Recording as RecordingEntity
 
 class RecordingRepositoryImpl(
-    private val fileStorage: FileStorage
+    private val fileStorage: FileStorage,
+    private val database: AppDatabase
 ) : RecordingRepository {
 
-    // In-memory storage for now, can be replaced with database later
-    private val _recordings = MutableStateFlow<List<Recording>>(emptyList())
+    private val queries = database.recordingQueries
 
     override fun getAllRecordings(): Flow<List<Recording>> {
-        return _recordings.asStateFlow().map { recordings ->
-            recordings.sortedByDescending { it.createdAt }
-        }
+        return queries.selectAll()
+            .asFlow()
+            .mapToList(Dispatchers.IO)
+            .map { entities -> entities.map { it.toDomain() } }
     }
 
-    override suspend fun getRecordingById(id: String): Recording? {
-        return _recordings.value.find { it.id == id }
+    override suspend fun getRecordingById(id: String): Recording? = withContext(Dispatchers.IO) {
+        queries.selectById(id).executeAsOneOrNull()?.toDomain()
     }
 
-    override suspend fun saveRecording(recording: Recording): Result<Unit> {
-        return try {
-            _recordings.value = _recordings.value + recording
+    override suspend fun saveRecording(recording: Recording): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            queries.insert(
+                id = recording.id,
+                name = recording.name,
+                file_path = recording.filePath,
+                processed_file_path = recording.processedFilePath,
+                duration = recording.duration,
+                created_at = recording.createdAt.toEpochMilliseconds(),
+                file_size = recording.fileSize,
+                is_noise_reduced = if (recording.isNoiseReduced) 1L else 0L,
+                sample_rate = recording.sampleRate.toLong()
+            )
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    override suspend fun deleteRecording(id: String): Result<Unit> {
-        return try {
-            val recording = _recordings.value.find { it.id == id }
+    override suspend fun deleteRecording(id: String): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val recording = queries.selectById(id).executeAsOneOrNull()?.toDomain()
             recording?.let {
                 fileStorage.deleteFile(it.filePath)
                 it.processedFilePath?.let { path -> fileStorage.deleteFile(path) }
             }
-            _recordings.value = _recordings.value.filter { it.id != id }
+            queries.deleteById(id)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    override suspend fun updateRecording(recording: Recording): Result<Unit> {
-        return try {
-            _recordings.value = _recordings.value.map {
-                if (it.id == recording.id) recording else it
-            }
+    override suspend fun updateRecording(recording: Recording): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            queries.update(
+                name = recording.name,
+                file_path = recording.filePath,
+                processed_file_path = recording.processedFilePath,
+                duration = recording.duration,
+                created_at = recording.createdAt.toEpochMilliseconds(),
+                file_size = recording.fileSize,
+                is_noise_reduced = if (recording.isNoiseReduced) 1L else 0L,
+                sample_rate = recording.sampleRate.toLong(),
+                id = recording.id
+            )
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    override suspend fun exportRecording(id: String, destinationPath: String): Result<String> {
-        return try {
+    override suspend fun exportRecording(id: String, destinationPath: String): Result<String> = withContext(Dispatchers.IO) {
+        try {
             val recording = getRecordingById(id)
-                ?: return Result.failure(Exception("Recording not found"))
+                ?: return@withContext Result.failure(Exception("Recording not found"))
 
             // For now, just return the file path
             // Full implementation would copy to the destination
@@ -70,5 +95,19 @@ class RecordingRepositoryImpl(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    private fun RecordingEntity.toDomain(): Recording {
+        return Recording(
+            id = id,
+            name = name,
+            filePath = file_path,
+            processedFilePath = processed_file_path,
+            duration = duration,
+            createdAt = Instant.fromEpochMilliseconds(created_at),
+            fileSize = file_size,
+            isNoiseReduced = is_noise_reduced == 1L,
+            sampleRate = sample_rate.toInt()
+        )
     }
 }

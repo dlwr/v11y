@@ -1,7 +1,9 @@
 package com.voithenticity.shared.core.di
 
+import com.voithenticity.shared.data.db.DriverFactory
 import com.voithenticity.shared.data.repository.AudioRepositoryImpl
 import com.voithenticity.shared.data.repository.RecordingRepositoryImpl
+import com.voithenticity.shared.db.AppDatabase
 import com.voithenticity.shared.domain.repository.AudioRepository
 import com.voithenticity.shared.domain.repository.RecordingRepository
 import com.voithenticity.shared.presentation.screen.home.HomeScreenModel
@@ -15,9 +17,13 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val commonModule = module {
+    // Database
+    single { get<DriverFactory>().createDriver() }
+    single { AppDatabase(get()) }
+
     // Repositories
     singleOf(::AudioRepositoryImpl) bind AudioRepository::class
-    singleOf(::RecordingRepositoryImpl) bind RecordingRepository::class
+    single<RecordingRepository> { RecordingRepositoryImpl(get(), get()) }
 
     // ScreenModels
     factoryOf(::HomeScreenModel)
