@@ -2,6 +2,7 @@ package com.voithenticity.shared.data.datasource
 
 import com.voithenticity.shared.domain.model.AudioFormat as AppAudioFormat
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.get
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,7 @@ import platform.AVFAudio.AVSampleRateKey
 import platform.AVFAudio.setActive
 import platform.CoreAudioTypes.kAudioFormatLinearPCM
 import platform.Foundation.NSURL
+import kotlin.math.abs
 
 @OptIn(ExperimentalForeignApi::class)
 actual class AudioRecorder {
@@ -34,6 +36,8 @@ actual class AudioRecorder {
 
     private val _isRecording = MutableStateFlow(false)
     actual val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
+
+    private val _isPaused = MutableStateFlow(false)
 
     private val _amplitude = MutableSharedFlow<Float>(replay = 1)
     actual val amplitude: Flow<Float> = _amplitude
@@ -77,17 +81,39 @@ actual class AudioRecorder {
                 format = recordingFormat
             ) { buffer: AVAudioPCMBuffer?, _ ->
                 buffer?.let { pcmBuffer ->
+                    // Skip processing when paused
+                    if (_isPaused.value) {
+                        CoroutineScope(Dispatchers.Default).launch {
+                            _amplitude.emit(0f)
+                        }
+                        return@let
+                    }
+
                     // Write to file
                     audioFile?.writeFromBuffer(pcmBuffer, null)
 
-                    // Calculate amplitude
+                    // Calculate amplitude from float channel data
                     val channelData = pcmBuffer.floatChannelData
                     if (channelData != null) {
                         val frameLength = pcmBuffer.frameLength.toInt()
                         if (frameLength > 0) {
-                            // Simplified amplitude calculation
-                            CoroutineScope(Dispatchers.Default).launch {
-                                _amplitude.emit(0.5f) // Placeholder
+                            // Get first channel data pointer
+                            val samples = channelData[0]
+                            if (samples != null) {
+                                // Calculate max amplitude from samples
+                                var maxAmplitude = 0f
+                                val sampleCount = minOf(frameLength, 1024) // Limit for performance
+                                for (i in 0 until sampleCount) {
+                                    val sample = abs(samples[i])
+                                    if (sample > maxAmplitude) {
+                                        maxAmplitude = sample
+                                    }
+                                }
+                                // Float audio samples are typically in range -1.0 to 1.0
+                                val normalizedAmplitude = maxAmplitude.coerceIn(0f, 1f)
+                                CoroutineScope(Dispatchers.Default).launch {
+                                    _amplitude.emit(normalizedAmplitude)
+                                }
                             }
                         }
                     }
@@ -97,6 +123,7 @@ actual class AudioRecorder {
             audioEngine?.prepare()
             audioEngine?.startAndReturnError(null)
             _isRecording.value = true
+            _isPaused.value = false
 
             Result.success(Unit)
         } catch (e: Exception) {
@@ -109,6 +136,7 @@ actual class AudioRecorder {
             audioEngine?.inputNode?.removeTapOnBus(0u)
             audioEngine?.stop()
             _isRecording.value = false
+            _isPaused.value = false
 
             Result.success(outputFileURL?.path ?: "")
         } catch (e: Exception) {
@@ -117,12 +145,12 @@ actual class AudioRecorder {
     }
 
     actual suspend fun pauseRecording(): Result<Unit> {
-        audioEngine?.pause()
+        _isPaused.value = true
         return Result.success(Unit)
     }
 
     actual suspend fun resumeRecording(): Result<Unit> {
-        audioEngine?.startAndReturnError(null)
+        _isPaused.value = false
         return Result.success(Unit)
     }
 
@@ -130,5 +158,6 @@ actual class AudioRecorder {
         audioEngine?.stop()
         audioEngine = null
         _isRecording.value = false
+        _isPaused.value = false
     }
 }
