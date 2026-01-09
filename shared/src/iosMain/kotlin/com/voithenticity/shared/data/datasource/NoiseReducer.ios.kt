@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package com.voithenticity.shared.data.datasource
 
 import kotlinx.coroutines.Dispatchers
