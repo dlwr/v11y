@@ -2,6 +2,7 @@ package com.voithenticity.shared.presentation.screen.recording
 
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import com.voithenticity.shared.core.service.BackgroundRecordingController
 import com.voithenticity.shared.domain.model.RecordingState
 import com.voithenticity.shared.domain.repository.AudioRepository
 import com.voithenticity.shared.domain.repository.RecordingRepository
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
 
 data class RecordingUiState(
     val recordingState: RecordingState = RecordingState.Idle,
@@ -23,7 +25,8 @@ data class RecordingUiState(
 
 class RecordingScreenModel(
     private val audioRepository: AudioRepository,
-    private val recordingRepository: RecordingRepository
+    private val recordingRepository: RecordingRepository,
+    private val backgroundRecordingController: BackgroundRecordingController
 ) : ScreenModel {
 
     private val _uiState = MutableStateFlow(RecordingUiState())
@@ -55,16 +58,19 @@ class RecordingScreenModel(
 
     private fun updateDuration() {
         if (_uiState.value.recordingState == RecordingState.Recording) {
-            val elapsed = System.currentTimeMillis() - recordingStartTime
+            val elapsed = Clock.System.now().toEpochMilliseconds() - recordingStartTime
             _uiState.update { it.copy(duration = elapsed) }
+            backgroundRecordingController.updateDuration(elapsed)
         }
     }
 
     fun startRecording() {
         screenModelScope.launch {
-            recordingStartTime = System.currentTimeMillis()
+            recordingStartTime = Clock.System.now().toEpochMilliseconds()
+            backgroundRecordingController.startBackgroundMode()
             audioRepository.startRecording()
                 .onFailure { e ->
+                    backgroundRecordingController.stopBackgroundMode()
                     _uiState.update {
                         it.copy(error = e.message ?: "Failed to start recording")
                     }
@@ -75,6 +81,7 @@ class RecordingScreenModel(
     fun stopRecording() {
         screenModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
+            backgroundRecordingController.stopBackgroundMode()
 
             audioRepository.stopRecording()
                 .onSuccess { recording ->
