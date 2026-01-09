@@ -18,6 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
@@ -119,7 +121,8 @@ class RecordingScreen : Screen {
                         // Amplitude indicator
                         AmplitudeIndicator(
                             amplitude = uiState.amplitude,
-                            isRecording = uiState.recordingState == RecordingState.Recording
+                            isRecording = uiState.recordingState == RecordingState.Recording,
+                            isPaused = uiState.recordingState == RecordingState.Paused
                         )
 
                         Spacer(modifier = Modifier.height(16.dp))
@@ -130,6 +133,13 @@ class RecordingScreen : Screen {
                                     text = "Recording...",
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                            is RecordingState.Paused -> {
+                                Text(
+                                    text = "Paused",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.secondary
                                 )
                             }
                             is RecordingState.Processing -> {
@@ -169,11 +179,13 @@ class RecordingScreen : Screen {
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Record/Stop button
-                        RecordButton(
-                            isRecording = uiState.recordingState == RecordingState.Recording,
+                        // Record/Pause/Stop buttons
+                        RecordingControls(
+                            recordingState = uiState.recordingState,
                             isProcessing = uiState.recordingState is RecordingState.Processing || uiState.isSaving,
                             onStartClick = { screenModel.startRecording() },
+                            onPauseClick = { screenModel.pauseRecording() },
+                            onResumeClick = { screenModel.resumeRecording() },
                             onStopClick = { screenModel.stopRecording() }
                         )
 
@@ -257,6 +269,7 @@ private fun PermissionRequiredContent(
 private fun AmplitudeIndicator(
     amplitude: Float,
     isRecording: Boolean,
+    isPaused: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val animatedScale by animateFloatAsState(
@@ -265,15 +278,29 @@ private fun AmplitudeIndicator(
         label = "amplitude"
     )
 
+    val indicatorColor = when {
+        isRecording -> MaterialTheme.colorScheme.error
+        isPaused -> MaterialTheme.colorScheme.secondary
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+
+    val innerColor = when {
+        isRecording -> MaterialTheme.colorScheme.error.copy(alpha = 0.4f + (amplitude * 0.4f))
+        isPaused -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
+        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+    }
+
     Box(
         modifier = modifier
             .size(120.dp)
             .scale(animatedScale)
             .background(
                 color = if (isRecording) {
-                    MaterialTheme.colorScheme.error.copy(alpha = 0.2f + (amplitude * 0.3f))
+                    indicatorColor.copy(alpha = 0.2f + (amplitude * 0.3f))
+                } else if (isPaused) {
+                    indicatorColor.copy(alpha = 0.3f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceVariant
+                    indicatorColor
                 },
                 shape = CircleShape
             ),
@@ -283,11 +310,7 @@ private fun AmplitudeIndicator(
             modifier = Modifier
                 .size(80.dp)
                 .background(
-                    color = if (isRecording) {
-                        MaterialTheme.colorScheme.error.copy(alpha = 0.4f + (amplitude * 0.4f))
-                    } else {
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    },
+                    color = innerColor,
                     shape = CircleShape
                 )
         )
@@ -295,39 +318,95 @@ private fun AmplitudeIndicator(
 }
 
 @Composable
-private fun RecordButton(
-    isRecording: Boolean,
+private fun RecordingControls(
+    recordingState: RecordingState,
     isProcessing: Boolean,
     onStartClick: () -> Unit,
+    onPauseClick: () -> Unit,
+    onResumeClick: () -> Unit,
     onStopClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    LargeFloatingActionButton(
-        onClick = {
-            if (!isProcessing) {
-                if (isRecording) onStopClick() else onStartClick()
+    val isRecording = recordingState == RecordingState.Recording
+    val isPaused = recordingState == RecordingState.Paused
+    val isActive = isRecording || isPaused
+
+    if (isActive) {
+        // Show pause/resume and stop buttons when recording
+        Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Pause/Resume button
+            LargeFloatingActionButton(
+                onClick = {
+                    if (!isProcessing) {
+                        if (isPaused) onResumeClick() else onPauseClick()
+                    }
+                },
+                modifier = Modifier.size(64.dp),
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.secondary
+            ) {
+                Icon(
+                    imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                    contentDescription = if (isPaused) "Resume" else "Pause",
+                    modifier = Modifier.size(28.dp)
+                )
             }
-        },
-        modifier = modifier.size(80.dp),
-        shape = CircleShape,
-        containerColor = if (isRecording) {
-            MaterialTheme.colorScheme.error
-        } else {
-            MaterialTheme.colorScheme.primary
+
+            // Stop button
+            LargeFloatingActionButton(
+                onClick = {
+                    if (!isProcessing) {
+                        onStopClick()
+                    }
+                },
+                modifier = Modifier.size(80.dp),
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.error
+            ) {
+                if (isProcessing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(32.dp),
+                        color = MaterialTheme.colorScheme.onError,
+                        strokeWidth = 3.dp
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Stop,
+                        contentDescription = "Stop",
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+            }
         }
-    ) {
-        if (isProcessing) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(32.dp),
-                color = MaterialTheme.colorScheme.onPrimary,
-                strokeWidth = 3.dp
-            )
-        } else {
-            Icon(
-                imageVector = if (isRecording) Icons.Default.Stop else Icons.Default.FiberManualRecord,
-                contentDescription = if (isRecording) "Stop" else "Record",
-                modifier = Modifier.size(36.dp)
-            )
+    } else {
+        // Show record button when idle
+        LargeFloatingActionButton(
+            onClick = {
+                if (!isProcessing) {
+                    onStartClick()
+                }
+            },
+            modifier = modifier.size(80.dp),
+            shape = CircleShape,
+            containerColor = MaterialTheme.colorScheme.primary
+        ) {
+            if (isProcessing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(32.dp),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    strokeWidth = 3.dp
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.FiberManualRecord,
+                    contentDescription = "Record",
+                    modifier = Modifier.size(36.dp)
+                )
+            }
         }
     }
 }

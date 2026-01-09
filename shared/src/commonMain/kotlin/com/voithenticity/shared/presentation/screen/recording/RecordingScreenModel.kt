@@ -33,6 +33,7 @@ class RecordingScreenModel(
     val uiState: StateFlow<RecordingUiState> = _uiState.asStateFlow()
 
     private var recordingStartTime: Long = 0L
+    private var accumulatedDuration: Long = 0L
 
     init {
         observeRecordingState()
@@ -57,16 +58,20 @@ class RecordingScreenModel(
     }
 
     private fun updateDuration() {
-        if (_uiState.value.recordingState == RecordingState.Recording) {
-            val elapsed = Clock.System.now().toEpochMilliseconds() - recordingStartTime
-            _uiState.update { it.copy(duration = elapsed) }
-            backgroundRecordingController.updateDuration(elapsed)
+        val state = _uiState.value.recordingState
+        if (state == RecordingState.Recording) {
+            val currentElapsed = Clock.System.now().toEpochMilliseconds() - recordingStartTime
+            val totalDuration = accumulatedDuration + currentElapsed
+            _uiState.update { it.copy(duration = totalDuration) }
+            backgroundRecordingController.updateDuration(totalDuration)
         }
+        // When paused, duration stays at the accumulated value (already set in pauseRecording)
     }
 
     fun startRecording() {
         screenModelScope.launch {
             recordingStartTime = Clock.System.now().toEpochMilliseconds()
+            accumulatedDuration = 0L
             backgroundRecordingController.startBackgroundMode()
             audioRepository.startRecording()
                 .onFailure { e ->
@@ -105,6 +110,35 @@ class RecordingScreenModel(
                             isSaving = false,
                             error = e.message ?: "Failed to save recording"
                         )
+                    }
+                }
+        }
+    }
+
+    fun pauseRecording() {
+        screenModelScope.launch {
+            // Save accumulated duration before pausing
+            val currentElapsed = Clock.System.now().toEpochMilliseconds() - recordingStartTime
+            accumulatedDuration += currentElapsed
+
+            audioRepository.pauseRecording()
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(error = e.message ?: "Failed to pause recording")
+                    }
+                }
+        }
+    }
+
+    fun resumeRecording() {
+        screenModelScope.launch {
+            // Reset start time for next recording segment
+            recordingStartTime = Clock.System.now().toEpochMilliseconds()
+
+            audioRepository.resumeRecording()
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(error = e.message ?: "Failed to resume recording")
                     }
                 }
         }

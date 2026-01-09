@@ -32,6 +32,9 @@ actual class AudioRecorder(
     private val _isRecording = MutableStateFlow(false)
     actual val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
 
+    private val _isPaused = MutableStateFlow(false)
+    val isPaused: StateFlow<Boolean> = _isPaused.asStateFlow()
+
     private val _amplitude = MutableSharedFlow<Float>(replay = 1)
     actual val amplitude: Flow<Float> = _amplitude
 
@@ -64,23 +67,30 @@ actual class AudioRecorder(
 
             audioRecord?.startRecording()
             _isRecording.value = true
+            _isPaused.value = false
 
             recordingJob = CoroutineScope(Dispatchers.IO).launch {
                 val buffer = ShortArray(bufferSize / 2)
                 while (isActive && _isRecording.value) {
                     val read = audioRecord?.read(buffer, 0, buffer.size) ?: 0
                     if (read > 0) {
-                        // Write PCM data
-                        val byteBuffer = ByteArray(read * 2)
-                        for (i in 0 until read) {
-                            byteBuffer[i * 2] = (buffer[i].toInt() and 0xFF).toByte()
-                            byteBuffer[i * 2 + 1] = (buffer[i].toInt() shr 8).toByte()
-                        }
-                        outputStream.write(byteBuffer)
+                        // Only write to file and emit amplitude when not paused
+                        if (!_isPaused.value) {
+                            // Write PCM data
+                            val byteBuffer = ByteArray(read * 2)
+                            for (i in 0 until read) {
+                                byteBuffer[i * 2] = (buffer[i].toInt() and 0xFF).toByte()
+                                byteBuffer[i * 2 + 1] = (buffer[i].toInt() shr 8).toByte()
+                            }
+                            outputStream.write(byteBuffer)
 
-                        // Calculate amplitude for visualization
-                        val maxAmplitude = buffer.take(read).maxOfOrNull { abs(it.toInt()) } ?: 0
-                        _amplitude.emit(maxAmplitude.toFloat() / Short.MAX_VALUE)
+                            // Calculate amplitude for visualization
+                            val maxAmplitude = buffer.take(read).maxOfOrNull { abs(it.toInt()) } ?: 0
+                            _amplitude.emit(maxAmplitude.toFloat() / Short.MAX_VALUE)
+                        } else {
+                            // Emit zero amplitude when paused
+                            _amplitude.emit(0f)
+                        }
                     }
                 }
                 outputStream.close()
@@ -95,6 +105,7 @@ actual class AudioRecorder(
     actual suspend fun stopRecording(): Result<String> = withContext(Dispatchers.IO) {
         try {
             _isRecording.value = false
+            _isPaused.value = false
             recordingJob?.cancelAndJoin()
             audioRecord?.stop()
             audioRecord?.release()
@@ -107,16 +118,26 @@ actual class AudioRecorder(
     }
 
     actual suspend fun pauseRecording(): Result<Unit> {
-        // Android AudioRecord doesn't support pause directly
-        return Result.success(Unit)
+        return try {
+            _isPaused.value = true
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     actual suspend fun resumeRecording(): Result<Unit> {
-        return Result.success(Unit)
+        return try {
+            _isPaused.value = false
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     actual fun release() {
         _isRecording.value = false
+        _isPaused.value = false
         audioRecord?.release()
         audioRecord = null
     }
