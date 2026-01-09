@@ -35,6 +35,7 @@ actual class AudioRecorder(
     private val _amplitude = MutableSharedFlow<Float>(replay = 1)
     actual val amplitude: Flow<Float> = _amplitude
 
+    // Permission is checked in RecordingScreen before calling this method
     @SuppressLint("MissingPermission")
     actual suspend fun startRecording(
         format: AppAudioFormat,

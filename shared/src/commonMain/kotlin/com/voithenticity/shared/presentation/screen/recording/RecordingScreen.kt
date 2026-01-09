@@ -17,13 +17,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFloatingActionButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -35,12 +39,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.voithenticity.shared.domain.model.RecordingState
+import com.voithenticity.shared.presentation.component.rememberAudioPermissionState
 
 class RecordingScreen : Screen {
 
@@ -50,6 +56,7 @@ class RecordingScreen : Screen {
         val navigator = LocalNavigator.currentOrThrow
         val screenModel = koinScreenModel<RecordingScreenModel>()
         val uiState by screenModel.uiState.collectAsState()
+        val permissionState = rememberAudioPermissionState()
 
         LaunchedEffect(uiState.savedSuccessfully) {
             if (uiState.savedSuccessfully) {
@@ -76,91 +83,172 @@ class RecordingScreen : Screen {
                 )
             }
         ) { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Timer and amplitude display
+            if (!permissionState.isGranted) {
+                // Permission required UI
+                PermissionRequiredContent(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                        .padding(16.dp),
+                    onRequestPermission = { permissionState.requestPermission() },
+                    onOpenSettings = { permissionState.openSettings() }
+                )
+            } else {
+                // Recording UI
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                        .padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = formatDuration(uiState.duration),
-                        style = MaterialTheme.typography.displayLarge
-                    )
-
-                    Spacer(modifier = Modifier.height(32.dp))
-
-                    // Amplitude indicator
-                    AmplitudeIndicator(
-                        amplitude = uiState.amplitude,
-                        isRecording = uiState.recordingState == RecordingState.Recording
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    when (uiState.recordingState) {
-                        is RecordingState.Recording -> {
-                            Text(
-                                text = "Recording...",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                        is RecordingState.Processing -> {
-                            CircularProgressIndicator()
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Applying noise reduction...",
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                        }
-                        else -> {}
-                    }
-                }
-
-                // Controls
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    // Noise reduction toggle
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    // Timer and amplitude display
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = "Apply noise reduction",
-                            style = MaterialTheme.typography.bodyLarge
+                            text = formatDuration(uiState.duration),
+                            style = MaterialTheme.typography.displayLarge
                         )
-                        Switch(
-                            checked = uiState.applyNoiseReduction,
-                            onCheckedChange = { screenModel.toggleNoiseReduction(it) },
-                            enabled = uiState.recordingState == RecordingState.Idle
+
+                        Spacer(modifier = Modifier.height(32.dp))
+
+                        // Amplitude indicator
+                        AmplitudeIndicator(
+                            amplitude = uiState.amplitude,
+                            isRecording = uiState.recordingState == RecordingState.Recording
                         )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        when (uiState.recordingState) {
+                            is RecordingState.Recording -> {
+                                Text(
+                                    text = "Recording...",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                            is RecordingState.Processing -> {
+                                CircularProgressIndicator()
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "Applying noise reduction...",
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            }
+                            else -> {}
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    // Controls
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        // Noise reduction toggle
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Apply noise reduction",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Switch(
+                                checked = uiState.applyNoiseReduction,
+                                onCheckedChange = { screenModel.toggleNoiseReduction(it) },
+                                enabled = uiState.recordingState == RecordingState.Idle
+                            )
+                        }
 
-                    // Record/Stop button
-                    RecordButton(
-                        isRecording = uiState.recordingState == RecordingState.Recording,
-                        isProcessing = uiState.recordingState is RecordingState.Processing || uiState.isSaving,
-                        onStartClick = { screenModel.startRecording() },
-                        onStopClick = { screenModel.stopRecording() }
-                    )
+                        Spacer(modifier = Modifier.height(16.dp))
 
-                    Spacer(modifier = Modifier.height(32.dp))
+                        // Record/Stop button
+                        RecordButton(
+                            isRecording = uiState.recordingState == RecordingState.Recording,
+                            isProcessing = uiState.recordingState is RecordingState.Processing || uiState.isSaving,
+                            onStartClick = { screenModel.startRecording() },
+                            onStopClick = { screenModel.stopRecording() }
+                        )
+
+                        Spacer(modifier = Modifier.height(32.dp))
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PermissionRequiredContent(
+    modifier: Modifier = Modifier,
+    onRequestPermission: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.Mic,
+            contentDescription = null,
+            modifier = Modifier.size(80.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Text(
+            text = "Microphone Permission Required",
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "To record audio, this app needs access to your microphone. " +
+                "Please grant the permission to continue.",
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        Button(
+            onClick = onRequestPermission,
+            modifier = Modifier.fillMaxWidth(0.7f)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Mic,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.size(8.dp))
+            Text("Grant Permission")
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = onOpenSettings,
+            modifier = Modifier.fillMaxWidth(0.7f)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Settings,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.size(8.dp))
+            Text("Open Settings")
         }
     }
 }

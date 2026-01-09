@@ -1,5 +1,6 @@
 package com.voithenticity.shared.core.di
 
+import com.voithenticity.shared.core.permission.PermissionManager
 import com.voithenticity.shared.data.datasource.AudioPlayer
 import com.voithenticity.shared.data.datasource.AudioRecorder
 import com.voithenticity.shared.data.datasource.FileStorage
@@ -10,6 +11,7 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 actual val platformModule: Module = module {
+    single { PermissionManager(androidContext()) }
     single { AudioRecorder(androidContext()) }
     single { AudioPlayer(androidContext()) }
     single<NoiseReducer> { createNoiseReducer(androidContext()) }
