@@ -27,6 +27,9 @@ androidx-activity-compose = "1.9.3"
 # Database
 sqldelight = "2.0.2"
 
+# Logging
+kermit = "2.0.4"
+
 # Testing
 junit = "4.13.2"
 kotlin-test = "2.1.0"
@@ -65,6 +68,9 @@ sqldelight-runtime = { module = "app.cash.sqldelight:runtime", version.ref = "sq
 sqldelight-coroutines = { module = "app.cash.sqldelight:coroutines-extensions", version.ref = "sqldelight" }
 sqldelight-android-driver = { module = "app.cash.sqldelight:android-driver", version.ref = "sqldelight" }
 sqldelight-native-driver = { module = "app.cash.sqldelight:native-driver", version.ref = "sqldelight" }
+
+# Logging
+kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 
 # Testing
 junit = { module = "junit:junit", version.ref = "junit" }
