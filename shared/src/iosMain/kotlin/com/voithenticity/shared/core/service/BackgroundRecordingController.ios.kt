@@ -9,19 +9,19 @@ package com.voithenticity.shared.core.service
  * 1. Add "audio" to UIBackgroundModes in Info.plist
  * 2. Configure AVAudioSession with appropriate category (.playAndRecord)
  */
-actual class BackgroundRecordingController {
-    actual fun startBackgroundMode() {
+actual class BackgroundRecordingController : BackgroundRecordingService {
+    actual override fun startBackgroundMode() {
         // iOS handles background audio through AVAudioSession configuration.
         // The AudioRecorder.ios.kt already sets up the session with
         // AVAudioSessionCategoryPlayAndRecord which enables background audio.
         // No additional action needed here.
     }
 
-    actual fun stopBackgroundMode() {
+    actual override fun stopBackgroundMode() {
         // No-op on iOS
     }
 
-    actual fun updateDuration(durationMs: Long) {
+    actual override fun updateDuration(durationMs: Long) {
         // iOS doesn't have a notification-based foreground service like Android.
         // Duration updates are handled by the UI directly.
     }

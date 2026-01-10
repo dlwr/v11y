@@ -12,7 +12,7 @@ import android.os.IBinder
  */
 actual class BackgroundRecordingController(
     private val context: Context
-) {
+) : BackgroundRecordingService {
     private var service: RecordingServiceBridge? = null
     private var isBound = false
 
@@ -28,7 +28,7 @@ actual class BackgroundRecordingController(
         }
     }
 
-    actual fun startBackgroundMode() {
+    actual override fun startBackgroundMode() {
         val intent = Intent().apply {
             setClassName(context.packageName, "com.voithenticity.service.RecordingService")
             action = ACTION_START_RECORDING
@@ -45,7 +45,7 @@ actual class BackgroundRecordingController(
         )
     }
 
-    actual fun stopBackgroundMode() {
+    actual override fun stopBackgroundMode() {
         val intent = Intent().apply {
             setClassName(context.packageName, "com.voithenticity.service.RecordingService")
             action = ACTION_STOP_RECORDING
@@ -58,7 +58,7 @@ actual class BackgroundRecordingController(
         }
     }
 
-    actual fun updateDuration(durationMs: Long) {
+    actual override fun updateDuration(durationMs: Long) {
         service?.updateDuration(durationMs)
     }
 
