@@ -100,7 +100,7 @@ kotlin {
 }
 
 android {
-    namespace = "com.voithenticity.shared"
+    namespace = "com.v11n.shared"
     compileSdk = 35
 
     defaultConfig {
@@ -116,7 +116,7 @@ android {
 sqldelight {
     databases {
         create("AppDatabase") {
-            packageName.set("com.voithenticity.shared.db")
+            packageName.set("com.v11n.shared.db")
         }
     }
 }

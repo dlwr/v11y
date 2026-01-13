@@ -51,11 +51,11 @@ kotlin {
 }
 
 android {
-    namespace = "com.voithenticity"
+    namespace = "com.v11n"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.voithenticity"
+        applicationId = "com.v11n"
         minSdk = 31
         targetSdk = 35
         versionCode = 1
