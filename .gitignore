@@ -25,3 +25,9 @@ iosApp/DerivedData/
 
 # Models (large files)
 # *.onnx
+
+# Keystore
+keystore/
+*.keystore
+*.jks
+keystore.properties
