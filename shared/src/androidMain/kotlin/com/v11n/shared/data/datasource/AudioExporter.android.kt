@@ -24,21 +24,23 @@ class AndroidAudioExporter(
 
     companion object {
         private const val TAG = "AudioExporter"
-        private const val SAMPLE_RATE = 48000
         private const val CHANNELS = 1
         private const val BITS_PER_SAMPLE = 16
+    }
+
+    private fun getSourceFile(recording: Recording, useProcessed: Boolean): File {
+        val sourcePath = if (useProcessed && recording.processedFilePath != null) {
+            recording.processedFilePath
+        } else {
+            recording.filePath
+        }
+        return File(sourcePath)
     }
 
     override suspend fun saveToDownloads(recording: Recording, useProcessed: Boolean): Result<String> =
         withContext(Dispatchers.IO) {
             try {
-                val sourcePath = if (useProcessed && recording.processedFilePath != null) {
-                    recording.processedFilePath
-                } else {
-                    recording.filePath
-                }
-
-                val sourceFile = File(sourcePath)
+                val sourceFile = getSourceFile(recording, useProcessed)
                 if (!sourceFile.exists()) {
                     return@withContext Result.failure(Exception("Source file not found"))
                 }
@@ -59,7 +61,7 @@ class AndroidAudioExporter(
                         ?: return@withContext Result.failure(Exception("Failed to create file in Downloads"))
 
                     resolver.openOutputStream(uri)?.use { outputStream ->
-                        writeWavFile(sourcePath, outputStream, recording.sampleRate)
+                        writeWavFile(sourceFile.absolutePath, outputStream, recording.sampleRate)
                     }
 
                     contentValues.clear()
@@ -75,7 +77,7 @@ class AndroidAudioExporter(
                     val destFile = File(downloadsDir, fileName)
 
                     FileOutputStream(destFile).use { outputStream ->
-                        writeWavFile(sourcePath, outputStream, recording.sampleRate)
+                        writeWavFile(sourceFile.absolutePath, outputStream, recording.sampleRate)
                     }
 
                     Log.d(TAG, "Saved to Downloads: ${destFile.absolutePath}")
@@ -90,13 +92,7 @@ class AndroidAudioExporter(
     override suspend fun share(recording: Recording, useProcessed: Boolean): Result<Unit> =
         withContext(Dispatchers.IO) {
             try {
-                val sourcePath = if (useProcessed && recording.processedFilePath != null) {
-                    recording.processedFilePath
-                } else {
-                    recording.filePath
-                }
-
-                val sourceFile = File(sourcePath)
+                val sourceFile = getSourceFile(recording, useProcessed)
                 if (!sourceFile.exists()) {
                     return@withContext Result.failure(Exception("Source file not found"))
                 }
@@ -108,7 +104,7 @@ class AndroidAudioExporter(
                 val tempFile = File(cacheDir, fileName)
 
                 FileOutputStream(tempFile).use { outputStream ->
-                    writeWavFile(sourcePath, outputStream, recording.sampleRate)
+                    writeWavFile(sourceFile.absolutePath, outputStream, recording.sampleRate)
                 }
 
                 // Get content URI via FileProvider

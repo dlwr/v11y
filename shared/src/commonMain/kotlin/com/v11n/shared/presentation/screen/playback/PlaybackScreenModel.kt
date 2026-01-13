@@ -80,12 +80,12 @@ class PlaybackScreenModel(
             if (_uiState.value.isPlaying) {
                 audioRepository.pausePlayback()
             } else {
-                val filePath = if (_uiState.value.playProcessed && recording.processedFilePath != null) {
-                    recording.processedFilePath
+                val filePath = if (_uiState.value.playProcessed) {
+                    recording.processedFilePath ?: recording.filePath
                 } else {
                     recording.filePath
                 }
-                audioRepository.playAudio(filePath!!)
+                audioRepository.playAudio(filePath)
             }
         }
     }

@@ -27,16 +27,19 @@ class IOSAudioExporter : AudioExporter {
         private const val BITS_PER_SAMPLE = 16
     }
 
+    private fun getSourcePath(recording: Recording, useProcessed: Boolean): String {
+        return if (useProcessed && recording.processedFilePath != null) {
+            recording.processedFilePath
+        } else {
+            recording.filePath
+        }
+    }
+
     @OptIn(ExperimentalForeignApi::class)
     override suspend fun saveToDownloads(recording: Recording, useProcessed: Boolean): Result<String> =
         withContext(Dispatchers.IO) {
             try {
-                val sourcePath = if (useProcessed && recording.processedFilePath != null) {
-                    recording.processedFilePath
-                } else {
-                    recording.filePath
-                }
-
+                val sourcePath = getSourcePath(recording, useProcessed)
                 val fileManager = NSFileManager.defaultManager
                 val documentsDir = fileManager.URLsForDirectory(
                     NSDocumentDirectory,
@@ -71,12 +74,7 @@ class IOSAudioExporter : AudioExporter {
     override suspend fun share(recording: Recording, useProcessed: Boolean): Result<Unit> =
         withContext(Dispatchers.Main) {
             try {
-                val sourcePath = if (useProcessed && recording.processedFilePath != null) {
-                    recording.processedFilePath
-                } else {
-                    recording.filePath
-                }
-
+                val sourcePath = getSourcePath(recording, useProcessed)
                 val fileManager = NSFileManager.defaultManager
                 val cacheDir = fileManager.URLsForDirectory(
                     NSCachesDirectory,
