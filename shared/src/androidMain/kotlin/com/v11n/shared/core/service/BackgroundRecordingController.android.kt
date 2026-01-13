@@ -62,6 +62,10 @@ actual class BackgroundRecordingController(
         service?.updateDuration(durationMs)
     }
 
+    actual override fun updateProcessingStatus(message: String) {
+        service?.updateProcessingStatus(message)
+    }
+
     companion object {
         const val ACTION_START_RECORDING = "com.v11n.action.START_RECORDING"
         const val ACTION_STOP_RECORDING = "com.v11n.action.STOP_RECORDING"
@@ -73,13 +77,29 @@ actual class BackgroundRecordingController(
  * to avoid circular dependency between shared and composeApp modules.
  */
 private class RecordingServiceBridge(private val binder: IBinder?) {
-    fun updateDuration(durationMs: Long) {
+    private val service: Any? by lazy {
         try {
             val binderClass = binder?.javaClass
             val getServiceMethod = binderClass?.getMethod("getService")
-            val service = getServiceMethod?.invoke(binder)
+            getServiceMethod?.invoke(binder)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun updateDuration(durationMs: Long) {
+        try {
             val updateMethod = service?.javaClass?.getMethod("updateDuration", Long::class.java)
             updateMethod?.invoke(service, durationMs)
+        } catch (e: Exception) {
+            // Silently ignore if service communication fails
+        }
+    }
+
+    fun updateProcessingStatus(message: String) {
+        try {
+            val updateMethod = service?.javaClass?.getMethod("updateProcessingStatus", String::class.java)
+            updateMethod?.invoke(service, message)
         } catch (e: Exception) {
             // Silently ignore if service communication fails
         }

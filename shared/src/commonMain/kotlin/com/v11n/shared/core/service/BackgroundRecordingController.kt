@@ -20,4 +20,9 @@ expect class BackgroundRecordingController {
      * Update recording duration for display (e.g., notification on Android)
      */
     fun updateDuration(durationMs: Long)
+
+    /**
+     * Update processing status for display (e.g., notification on Android)
+     */
+    fun updateProcessingStatus(message: String)
 }

@@ -25,4 +25,9 @@ actual class BackgroundRecordingController : BackgroundRecordingService {
         // iOS doesn't have a notification-based foreground service like Android.
         // Duration updates are handled by the UI directly.
     }
+
+    actual override fun updateProcessingStatus(message: String) {
+        // iOS doesn't have foreground service notifications like Android.
+        // Processing status is shown in the UI directly.
+    }
 }

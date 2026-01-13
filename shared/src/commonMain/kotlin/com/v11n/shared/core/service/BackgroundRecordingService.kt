@@ -8,4 +8,5 @@ interface BackgroundRecordingService {
     fun startBackgroundMode()
     fun stopBackgroundMode()
     fun updateDuration(durationMs: Long)
+    fun updateProcessingStatus(message: String)
 }

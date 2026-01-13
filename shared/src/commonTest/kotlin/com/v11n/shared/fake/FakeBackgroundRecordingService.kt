@@ -7,6 +7,7 @@ class FakeBackgroundRecordingService : BackgroundRecordingService {
     var stopBackgroundModeCalled = false
     var lastUpdatedDuration: Long? = null
     var updateDurationCallCount = 0
+    var lastProcessingStatus: String? = null
 
     override fun startBackgroundMode() {
         startBackgroundModeCalled = true
@@ -21,10 +22,15 @@ class FakeBackgroundRecordingService : BackgroundRecordingService {
         updateDurationCallCount++
     }
 
+    override fun updateProcessingStatus(message: String) {
+        lastProcessingStatus = message
+    }
+
     fun reset() {
         startBackgroundModeCalled = false
         stopBackgroundModeCalled = false
         lastUpdatedDuration = null
         updateDurationCallCount = 0
+        lastProcessingStatus = null
     }
 }

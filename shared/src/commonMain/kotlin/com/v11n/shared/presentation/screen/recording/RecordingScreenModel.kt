@@ -104,7 +104,6 @@ class RecordingScreenModel(
     fun stopRecording() {
         screenModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
-            backgroundRecordingService.stopBackgroundMode()
 
             audioRepository.stopRecording()
                 .onSuccess { recording ->
@@ -118,6 +117,7 @@ class RecordingScreenModel(
                         _uiState.update {
                             it.copy(recordingState = RecordingState.Processing(0.33f))
                         }
+                        backgroundRecordingService.updateProcessingStatus("Applying AI Voice Clarity...")
                         processedRecording = audioRepository.applyVoiceSeparation(processedRecording)
                             .getOrDefault(processedRecording)
                     }
@@ -127,16 +127,24 @@ class RecordingScreenModel(
                         _uiState.update {
                             it.copy(recordingState = RecordingState.Processing(0.66f))
                         }
+                        backgroundRecordingService.updateProcessingStatus("Normalizing loudness...")
                         processedRecording = audioRepository.applyNormalization(processedRecording)
                             .getOrDefault(processedRecording)
                     }
 
                     recordingRepository.saveRecording(processedRecording)
+
+                    // Stop background service after all processing is complete
+                    backgroundRecordingService.stopBackgroundMode()
+
                     _uiState.update {
                         it.copy(isSaving = false, savedSuccessfully = true)
                     }
                 }
                 .onFailure { e ->
+                    // Stop background service even on failure
+                    backgroundRecordingService.stopBackgroundMode()
+
                     _uiState.update {
                         it.copy(
                             isSaving = false,
